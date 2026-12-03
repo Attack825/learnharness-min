@@ -4,6 +4,7 @@
 
 1. 先从 `.agent/skills/` 挑对口的技能：拆提交看 `pr`，审代码看 `review`，体检看 `audit`，修 bug 看 `bug`。
 2. **一个 feature 一个提交**。一次任务里有几个功能就拆几个提交；格式化、改名这类机械改动也单独放。
+   **同一个 feature 的后续修补（措辞、样式、漏掉的边界、bug）amend 进那个提交**，不要追加新提交——除非它已经 push 过；那要改写历史，先问一句。
 3. 提交前跑 `npm run typecheck` 和 `npm test`；动过页面或 route 再跑 `npm run build`。本项目没有 lint 脚本，别写 `npm run lint`。
 4. 提交信息用中文 Conventional Commits，写清职责 / 依赖 / 风险 / 证明。
 5. 推送前问一句，别自作主张 `git push`。
