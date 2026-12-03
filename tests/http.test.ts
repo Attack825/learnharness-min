@@ -51,13 +51,13 @@ const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe("route handlers", () => {
 	it("starts with no session, then creates one from the first goal", async () => {
-		const empty = await (await sessionRoute.GET()).json();
+		const empty = await (await sessionRoute.GET(new Request("http://test/api/session"))).json();
 		assert.equal(empty.session, null);
 
 		const created = await chat({ type: "text", text: "我想理解交叉熵" });
 		assert.equal(created.status, 200);
 
-		const view = await (await sessionRoute.GET()).json();
+		const view = await (await sessionRoute.GET(new Request("http://test/api/session"))).json();
 		assert.equal(view.session.goal, "我想理解交叉熵");
 		assert.equal(view.phase, "probe");
 		assert.ok(view.pending, "a question must be open");
@@ -78,7 +78,7 @@ describe("route handlers", () => {
 	});
 
 	it("lists, starts, switches and deletes conversations", async () => {
-		const first = await (await sessionRoute.GET()).json();
+		const first = await (await sessionRoute.GET(new Request("http://test/api/session"))).json();
 		const firstId = first.session.id;
 
 		const created = await (

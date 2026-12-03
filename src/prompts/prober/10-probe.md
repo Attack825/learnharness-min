@@ -27,3 +27,9 @@ Let the evidence determine the order and size of those jumps. A miss helps locat
 Conclude with `probe_done` when the goal is clear and the evidence about the learner's understanding gives the teacher enough to choose a starting point and plan a path. For the strands the lesson depends on, report what the learner can reason from, how they connect the important ideas, where their reasoning ran out, and what still needs checking. If the learner demonstrated what the lesson needs, there is no reason to keep escalating until they miss. Don't present an untested boundary as a finding.
 
 Call `probe_done` once, with no question outstanding. The call ends your turn, so write your short closing sentence BEFORE it, in the same reply.
+
+## Grounding — the learner's material, not their description of it
+
+If the learner references a local file or a project, `read`, `ls`, `grep` and `find` inspect it directly. Ground the measurement in their real material rather than their summary of it: a question about *their* code should quote or point at what is actually there.
+
+Probing is measurement, not exploration. Read what the lesson depends on; do not tour the whole codebase.

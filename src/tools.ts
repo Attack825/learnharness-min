@@ -3,6 +3,7 @@ import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { PlanTree, QuestionOption, Session } from "./types.ts";
 import { parsePlan, planNodeIds, PlanError } from "./plan.ts";
 import { hasProbeDone, pendingQuestion } from "./derive.ts";
+import { fileTools } from "./file-tools.ts";
 
 /**
  * The tool set. Two things here are load-bearing, everything else is glue:
@@ -350,6 +351,53 @@ export function quizMechanic(): "choice" | "free" {
 	return process.env.LH_MECHANIC === "free" ? "free" : "choice";
 }
 
+/**
+ * Close a SECTION, not a step.
+ *
+ * The checks verify that one reasoning step landed. A compression asks for the
+ * whole stretch back in one or two sentences — the learner's own abstraction,
+ * not the lesson's wording. That is the only question that shows whether the
+ * pieces are connected or merely present.
+ *
+ * Graded by MEANING: `reference` and `mustInclude` are committed before the
+ * answer, so "the idea is in there" cannot be retrofitted onto nonsense — but a
+ * different phrasing carrying the same structure is correct.
+ */
+export function compressTool(ctx: ToolContext): AgentTool<any> {
+	return {
+		name: "compress",
+		label: "compress",
+		description:
+			"Have the learner COMPRESS what he has covered: one or two sentences, in his own words, that carry the whole " +
+			"stretch. This is NOT a detail check — the checks already did that — and NOT a summary of your words: he is " +
+			"building his own abstraction. Pose it ONLY when the learner asks for a self-test (the 〔压缩自测〕 message); " +
+			"never at a fixed point of your own choosing. After the verdict you return to the plan unchanged. " +
+			"Write `reference` (the compression you would accept) and `mustInclude` (the load-bearing pieces) BEFORE asking. " +
+			"When his answer returns, grade against them by MEANING: a different phrasing that keeps the structure is correct; " +
+			"a phrase-matching answer that drops a piece is not. The card shows him the reference and the pieces after he submits.",
+		parameters: Type.Object({
+			nodeId: Type.String({ description: "The plan node this section closes — an exact id from this session's plan_init." }),
+			prompt: Type.String({
+				description: "What to compress, as one question. e.g. 用一两句话，把从欧拉乘积到「零点在临界线」这条路压出来。",
+			}),
+			reference: Type.String({
+				description: "The compression you would accept, in your own words, committed before you see his answer.",
+			}),
+			mustInclude: Type.Array(Type.String(), {
+				minItems: 1,
+				maxItems: 5,
+				description: "The load-bearing pieces a correct compression must contain — the checklist you will grade against.",
+			}),
+		}),
+		executionMode: "sequential",
+		execute: async (_id, input: any) => {
+			const bad = nodeGate(ctx, input?.nodeId);
+			if (bad) return errorResult(bad);
+			return questionResult();
+		},
+	};
+}
+
 /** The prober set. probe_done is ALWAYS present — it is how the phase ends,
  *  and a prober that can never conclude is a lockout. */
 export function proberTools(ctx: ToolContext): Record<string, AgentTool<any>> {
@@ -359,6 +407,8 @@ export function proberTools(ctx: ToolContext): Record<string, AgentTool<any>> {
 		...quizzing,
 		ask_user_question: askUserQuestionTool(),
 		probe_done: probeDoneTool(ctx),
+		// The prober inspects the learner's files while assessing the edge.
+		...fileTools(),
 	};
 }
 
@@ -369,6 +419,11 @@ export function teacherTools(ctx: ToolContext): Record<string, AgentTool<any>> {
 	return {
 		plan_init: planInitTool(ctx),
 		...quizzing,
+		// Compression is its own mechanic: it must exist under BOTH quizzing
+		// settings, or the one question that tests synthesis would vanish
+		// whenever the learner picked multiple choice.
+		compress: compressTool(ctx),
 		ask_user_question: askUserQuestionTool(),
+		...fileTools(),
 	};
 }

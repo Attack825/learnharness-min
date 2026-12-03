@@ -53,11 +53,29 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 /** An answered card: the verdict, what was chosen, and the committed answer. */
-function AnsweredCard({ entry }: { entry: QuestionEntry }) {
+function AnsweredCard({
+  entry,
+  onRewind,
+}: {
+  entry: QuestionEntry;
+  onRewind?: (toolCallId: string) => void;
+}) {
   const answered = entry.answered as Verdict;
   return (
     <div className="rounded-xl border bg-card p-4 shadow-xs">
-      <Header entry={entry} />
+      <div className="flex items-start justify-between gap-2">
+        <Header entry={entry} />
+        {onRewind && (
+          <button
+            type="button"
+            onClick={() => onRewind(entry.toolCallId)}
+            title="撤销这次作答，回到这道题刚出完的时候"
+            className="shrink-0 text-[11px] whitespace-nowrap text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            选错了？撤销
+          </button>
+        )}
+      </div>
       <div className="mb-2">
         <Markdown>{entry.args.question ?? ""}</Markdown>
       </div>
@@ -95,9 +113,18 @@ function AnsweredCard({ entry }: { entry: QuestionEntry }) {
       {answered.kind === "free" && (
         <>
           <Section label="你的回答">{answered.text}</Section>
-          <Section label="承诺答案">
+          <Section label={entry.toolName === "compress" ? "参考答案" : "承诺答案"}>
             <Markdown>{answered.correctAnswer}</Markdown>
           </Section>
+          {answered.mustInclude?.length ? (
+            <Section label="一个正确的压缩必须包含">
+              <ul className="list-disc pl-5">
+                {answered.mustInclude.map((piece) => (
+                  <li key={piece}>{piece}</li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
           {answered.thinking && (
             <blockquote className="mt-3 border-l-2 pl-3 text-sm text-muted-foreground">
               你的思路：{answered.thinking}
@@ -118,8 +145,10 @@ function AnsweredCard({ entry }: { entry: QuestionEntry }) {
 
 function Header({ entry }: { entry: QuestionEntry }) {
   const type = entry.args.type;
-  const label = type === "predict" ? "预测一下" : type === "check" ? "检查理解" : "探针";
-  const mode = entry.toolName === "explain" || entry.toolName === "recall" ? "用自己的话" : "单选";
+  // (the undo control lives beside this header, in the answered card)
+  const isCompress = entry.toolName === "compress";
+  const label = isCompress ? "压缩这一节" : type === "predict" ? "预测一下" : type === "check" ? "检查理解" : "探针";
+  const mode = isCompress || entry.toolName === "explain" || entry.toolName === "recall" ? "用自己的话" : "单选";
   return (
     <div className="mb-2 flex items-center gap-2 text-[11px] tracking-wide text-muted-foreground uppercase">
       <Badge variant={type === "predict" ? "predict" : type === "check" ? "check" : "default"}>
@@ -141,6 +170,7 @@ export function QuestionCard({
   onSubmit: (answer: Answer) => void;
 }) {
   const isGraded = entry.toolName === "probe" || entry.toolName === "quiz";
+  const isCompress = entry.toolName === "compress";
   const options = entry.options ?? [];
   const isCheck = entry.args.type === "check";
   const multi = entry.args.multiSelect === true;
@@ -254,8 +284,12 @@ export function QuestionCard({
         <Textarea
           value={other}
           disabled={disabled}
-          rows={4}
-          placeholder="用你自己的话说。写得越具体，老师越能判断你哪里懂了。"
+          rows={isCompress ? 3 : 4}
+          placeholder={
+            isCompress
+              ? "用一两句话，把这一节压成你自己的东西。不必复述原话——能省掉的省掉，留下的必须是骨架。"
+              : "用你自己的话说。写得越具体，老师越能判断你哪里懂了。"
+          }
           onChange={(event) => setOther(event.target.value)}
           className="mt-3"
         />

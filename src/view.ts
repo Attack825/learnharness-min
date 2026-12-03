@@ -17,6 +17,10 @@ export interface QuestionArgs {
 	options?: QuestionOption[];
 	explanation?: string;
 	correctAnswer?: string;
+	/** compress: what to compress, the accepted compression, and its pieces. */
+	prompt?: string;
+	reference?: string;
+	mustInclude?: string[];
 }
 
 export interface QuestionEntry {

@@ -23,7 +23,8 @@ export function Composer({
   onChange,
   onSubmit,
   pendingFree,
-  onGoToPending,
+  onCompress,
+  compressDisabled,
 }: {
   view: View | null;
   busy: boolean;
@@ -31,7 +32,8 @@ export function Composer({
   onChange: (text: string) => void;
   onSubmit: (text: string) => void;
   pendingFree: boolean;
-  onGoToPending: () => void;
+  onCompress: () => void;
+  compressDisabled: boolean;
 }) {
   const pending = Boolean(view?.pending);
   const blockedByChoice = pending && !pendingFree;
@@ -76,18 +78,21 @@ export function Composer({
           }}
           className="min-h-[44px] resize-none"
         />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={compressDisabled}
+          onClick={onCompress}
+          title="就到现在为止的内容，让老师出一道压缩题考你"
+          className="h-[44px] shrink-0"
+        >
+          压缩自测
+        </Button>
         <Button type="submit" disabled={disabled || !value.trim()} className="h-[44px]">
           发送
         </Button>
       </div>
-      {blockedByChoice && (
-        <p className="mt-1 text-xs text-muted-foreground">
-          这道题要选一个选项 ——{" "}
-          <button type="button" onClick={onGoToPending} className="underline underline-offset-2 hover:text-foreground">
-            带我去题目
-          </button>
-        </p>
-      )}
+
     </form>
   );
 }

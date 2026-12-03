@@ -49,7 +49,7 @@ export function Thread({
   activity,
   sentText,
   onAnswer,
-  onStart,
+  onRewind,
   scrollRef,
 }: {
   view: View | null;
@@ -58,7 +58,7 @@ export function Thread({
   activity: string | null;
   sentText: string | null;
   onAnswer: (toolCallId: string, answer: Answer) => void;
-  onStart: (goal: string) => void;
+  onRewind?: (toolCallId: string) => void;
   scrollRef: React.RefObject<HTMLDivElement | null>;
 }) {
   // Follow the stream, but never fight a reader who scrolled up to re-read.
@@ -108,7 +108,7 @@ export function Thread({
           if (entry.answered) {
             return (
               <div key={entry.id} id={"rail-" + entry.toolCallId}>
-                <AnsweredCard entry={entry} />
+                <AnsweredCard entry={entry} onRewind={onRewind} />
               </div>
             );
           }
@@ -151,7 +151,11 @@ export function Thread({
           </div>
         )}
 
-        {!view && !busy && <StartCard onStart={onStart} />}
+        {!view && !busy && (
+          <p className="mt-16 text-center text-sm text-muted-foreground">
+            找不到这个对话。<a href="/" className="underline underline-offset-2">回到首页</a>
+          </p>
+        )}
       </div>
     </div>
   );

@@ -53,7 +53,9 @@ export interface PlanTree {
 
 export type ChatInput =
 	| { type: "text"; text: string }
-	| { type: "answer"; toolCallId: string; answer: Answer };
+	| { type: "answer"; toolCallId: string; answer: Answer }
+	/** The 压缩自测 button: an on-demand self-check, not a course change. */
+	| { type: "compress" };
 
 /** One row of the conversation list. */
 export interface SessionMeta {
@@ -76,7 +78,7 @@ export interface Session {
 
 export type Phase = "probe" | "plan" | "teach";
 
-export type QuestionToolName = "probe" | "recall" | "quiz" | "explain" | "ask_user_question";
+export type QuestionToolName = "probe" | "recall" | "quiz" | "explain" | "compress" | "ask_user_question";
 
 export interface PendingQuestion {
 	toolCallId: string;
@@ -106,6 +108,8 @@ export type Verdict =
 			thinking?: string;
 			thinkingWhileReading?: string;
 			correctAnswer: string;
+			/** A compression's load-bearing pieces, shown beside the reference. */
+			mustInclude?: string[];
 	  }
 	| {
 			/** ask_user_question — no right answer. */

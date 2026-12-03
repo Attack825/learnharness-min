@@ -33,7 +33,16 @@ function verdictLine(answered: Verdict): string {
 function questionBlock(entry: QuestionEntry): string {
   const out: string[] = [];
   const type = entry.args.type;
-  const kind = type === "predict" ? "预测" : type === "check" ? "检查" : entry.toolName === "ask_user_question" ? "提问" : "探针";
+  const kind =
+    entry.toolName === "compress"
+      ? "压缩"
+      : type === "predict"
+        ? "预测"
+        : type === "check"
+          ? "检查"
+          : entry.toolName === "ask_user_question"
+            ? "提问"
+            : "探针";
 
   out.push("### " + kind);
   out.push("");
@@ -106,9 +115,15 @@ function questionBlock(entry: QuestionEntry): string {
     out.push(verdictLine(answered));
     out.push("");
     if (answered.correctAnswer) {
-      out.push("**承诺答案**：");
+      out.push(entry.toolName === "compress" ? "**参考答案**：" : "**承诺答案**：");
       out.push("");
       out.push(answered.correctAnswer.trim());
+      out.push("");
+    }
+    if (answered.mustInclude?.length) {
+      out.push("**一个正确的压缩必须包含**：");
+      out.push("");
+      for (const piece of answered.mustInclude) out.push("- " + piece);
       out.push("");
     }
     if (answered.thinking) {

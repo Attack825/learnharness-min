@@ -29,6 +29,7 @@ export type Verdict =
       thinking?: string;
       thinkingWhileReading?: string;
       correctAnswer: string;
+      mustInclude?: string[];
     }
   | { kind: "open"; text: string };
 
@@ -45,6 +46,9 @@ export interface QuestionEntry {
     options?: QuestionOption[];
     explanation?: string;
     correctAnswer?: string;
+    prompt?: string;
+    reference?: string;
+    mustInclude?: string[];
   };
   answered: Verdict | null;
   options?: QuestionOption[];

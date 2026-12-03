@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { List, Map as MapIcon } from "lucide-react";
 
 import { Composer } from "@/components/composer";
@@ -31,7 +32,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function App() {
+export function App({ sessionId }: { sessionId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -40,7 +41,9 @@ export function App() {
   const [activity, setActivity] = useState<string | null>(null);
   const [sentText, setSentText] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
   const [navOpen, setNavOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const threadScrollRef = useRef<HTMLDivElement>(null);
@@ -57,7 +60,15 @@ export function App() {
       if (entry.kind !== "question") continue;
       const type = entry.args.type;
       const label =
-        type === "predict" ? "预测" : type === "check" ? "检查" : entry.toolName === "ask_user_question" ? "提问" : "探针";
+        entry.toolName === "compress"
+          ? "压缩"
+          : type === "predict"
+            ? "预测"
+            : type === "check"
+              ? "检查"
+              : entry.toolName === "ask_user_question"
+                ? "提问"
+                : "探针";
       const answered = entry.answered;
       const state: RailItem["state"] = !answered
         ? "pending"
@@ -76,17 +87,20 @@ export function App() {
   const refresh = useCallback(async () => {
     const [list, session] = await Promise.all([
       json<{ activeId: string | null; sessions: SessionRow[] }>("/api/sessions"),
-      json<View & { session: View["session"] | null }>("/api/session"),
+      json<View & { session: View["session"] | null }>("/api/session?id=" + encodeURIComponent(sessionId)),
     ]);
     setSessions(list.sessions ?? []);
     setActiveId(list.activeId ?? null);
     setView((session as { session: unknown }).session ? (session as View) : null);
     setLive("");
-  }, []);
+  }, [sessionId]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    // The URL is the truth; `active.json` only remembers where to resume from.
+    void json("/api/sessions/" + encodeURIComponent(sessionId) + "/select", { method: "POST" })
+      .catch(() => undefined)
+      .then(() => refresh());
+  }, [refresh, sessionId]);
 
   // One stream per window. It carries progress only; the record is the truth,
   // so every settle refetches.
@@ -144,7 +158,7 @@ export function App() {
       await json("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input: { type: "text", text } }),
+        body: JSON.stringify({ sessionId, input: { type: "text", text } }),
       });
     });
 
@@ -153,36 +167,9 @@ export function App() {
       await json("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input: { type: "answer", toolCallId, answer } }),
+        body: JSON.stringify({ sessionId, input: { type: "answer", toolCallId, answer } }),
       });
     });
-
-  const createConversation = (goal: string) =>
-    startTurn(goal, async () => {
-      await json("/api/sessions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ goal }),
-      });
-      await refresh();
-      await json("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ input: { type: "text", text: goal } }),
-      });
-    });
-
-  const selectConversation = async (id: string) => {
-    setNavOpen(false);
-    await json("/api/sessions/" + encodeURIComponent(id) + "/select", { method: "POST" });
-    await refresh();
-  };
-
-  const deleteConversation = async (id: string, goal: string) => {
-    if (!window.confirm("删除这个对话？\n\n" + goal)) return;
-    await json("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" });
-    await refresh();
-  };
 
   const pending = view?.pending ?? null;
   // A question that takes words can be answered from the composer; one that
@@ -202,23 +189,53 @@ export function App() {
     void sendText(text);
   };
 
-  /** Take the learner to the question that is blocking the composer, and open
-   *  it if it arrived collapsed (a check). */
-  const goToPending = () => {
-    const id = pending?.toolCallId;
+  /** Undo one answer. The record is a line, so this drops the answer and
+   *  everything after it — the conversation returns to the posed question. */
+  const rewindAnswer = async (toolCallId: string) => {
+    const id = view?.session.id;
     if (!id) return;
-    const card = document.getElementById("rail-" + id);
-    if (!card) return;
-    const trigger = card.querySelector<HTMLElement>('[data-slot="collapsible-trigger"]');
-    const wasClosed = Boolean(trigger && trigger.getAttribute("data-state") !== "open");
-    if (trigger && wasClosed) trigger.click();
+    const ok = window.confirm(
+      "撤销这次作答？\n\n这道题之后的全部内容都会被删除（包括老师的回应），回到这道题刚出完、等你回答的时候。",
+    );
+    if (!ok) return;
+    try {
+      await json("/api/sessions/" + encodeURIComponent(id) + "/rewind", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ toolCallId }),
+      });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
-    // The card grows when it opens, so the first scroll measures the old
-    // height and lands short — measure again after layout settles, and align to
-    // the top so the whole card (question, options, fields) is in view.
-    const scroll = () => card.scrollIntoView({ behavior: "smooth", block: "start" });
-    if (wasClosed) window.setTimeout(scroll, 80);
-    else scroll();
+  /** 压缩自测: an on-demand self-check. It asks the teacher to test the
+   *  current understanding and then return to the plan unchanged — it is not a
+   *  new direction for the lesson. */
+  const requestCompress = () => {
+    startTurn(null, async () => {
+      await json("/api/chat", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId, input: { type: "compress" } }),
+      });
+    });
+  };
+
+  /** Switching conversations is a navigation, not a state change: the URL is
+   *  the address of the conversation, and the back button must work. */
+  const selectConversation = (id: string) => {
+    setNavOpen(false);
+    if (id === sessionId) return;
+    router.push("/chat/" + id);
+  };
+
+  const deleteConversation = async (id: string, goal: string) => {
+    if (!window.confirm("删除这个对话？\n\n" + goal)) return;
+    await json("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" });
+    if (id === sessionId) router.push("/");
+    else await refresh();
   };
 
   return (
@@ -259,7 +276,6 @@ export function App() {
             activeId={activeId}
             disabled={busy}
             onSelect={(id) => void selectConversation(id)}
-            onCreate={(goal) => void createConversation(goal)}
             onDelete={(id, goal) => void deleteConversation(id, goal)}
           />
         </aside>
@@ -273,7 +289,7 @@ export function App() {
               activity={activity}
               sentText={sentText}
               onAnswer={sendAnswer}
-              onStart={(goal) => void createConversation(goal)}
+              onRewind={(toolCallId) => void rewindAnswer(toolCallId)}
               scrollRef={threadScrollRef}
             />
             <QuestionRail items={railItems} scrollRef={threadScrollRef} />
@@ -300,7 +316,8 @@ export function App() {
             onChange={setDraft}
             onSubmit={() => submitDraft()}
             pendingFree={pendingFree}
-            onGoToPending={goToPending}
+            onCompress={requestCompress}
+            compressDisabled={busy || Boolean(pending) || !view}
           />
           {error && <p className="mx-auto w-full max-w-[720px] px-6 pb-3 text-xs text-[var(--lh-error)]">{error}</p>}
         </div>
@@ -319,10 +336,6 @@ export function App() {
               activeId={activeId}
               disabled={busy}
               onSelect={(id) => void selectConversation(id)}
-              onCreate={(goal) => {
-                setNavOpen(false);
-                void createConversation(goal);
-              }}
               onDelete={(id, goal) => void deleteConversation(id, goal)}
             />
           </div>

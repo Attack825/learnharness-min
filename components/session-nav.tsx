@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { Braces, FileText, Plus, X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { SessionRow } from "@/lib/view-types";
 
@@ -15,64 +13,26 @@ export function SessionNav({
   activeId,
   disabled,
   onSelect,
-  onCreate,
   onDelete,
 }: {
   sessions: SessionRow[];
   activeId: string | null;
   disabled: boolean;
   onSelect: (id: string) => void;
-  onCreate: (goal: string) => void;
   onDelete: (id: string, goal: string) => void;
 }) {
-  const [creating, setCreating] = useState(false);
-  const [goal, setGoal] = useState("");
-
-  const create = () => {
-    const trimmed = goal.trim();
-    if (!trimmed) return;
-    setGoal("");
-    setCreating(false);
-    onCreate(trimmed);
-  };
-
   return (
     <div className="flex h-full flex-col gap-3 px-3 py-4">
       <div className="flex items-center justify-between gap-2 px-1">
         <span className="text-[11px] tracking-[0.09em] text-muted-foreground uppercase">对话</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={() => setCreating((v) => !v)}
-          className="gap-1 text-muted-foreground"
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <Plus className="size-3" />
-          新建
-        </Button>
+          新对话
+        </Link>
       </div>
-
-      {creating && (
-        <div className="flex flex-col gap-2">
-          <Textarea
-            autoFocus
-            rows={2}
-            value={goal}
-            placeholder="我想理解……"
-            onChange={(event) => setGoal(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                create();
-              }
-            }}
-            className="text-sm"
-          />
-          <Button type="button" size="sm" disabled={!goal.trim()} onClick={create}>
-            开始
-          </Button>
-        </div>
-      )}
 
       <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         {sessions.map((session) => (

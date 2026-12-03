@@ -80,7 +80,10 @@ export function gradeChoice(
 
 /** A free-recall submission: never auto-graded. The committed answer is
  *  revealed on submit and the MODEL grades the words on the next turn. */
-export function gradeFree(args: { correctAnswer: string }, answer: FreeAnswer): Extract<Verdict, { kind: "free" }> {
+export function gradeFree(
+	args: { correctAnswer: string; mustInclude?: string[] },
+	answer: FreeAnswer,
+): Extract<Verdict, { kind: "free" }> {
 	const text = answer.text.trim();
 	if (!text) throw new BadAnswer("The answer is empty.");
 	return {
@@ -89,6 +92,7 @@ export function gradeFree(args: { correctAnswer: string }, answer: FreeAnswer): 
 		...(answer.thinking ? { thinking: answer.thinking } : {}),
 		...(answer.thinkingWhileReading ? { thinkingWhileReading: answer.thinkingWhileReading } : {}),
 		correctAnswer: args.correctAnswer,
+		...(args.mustInclude?.length ? { mustInclude: args.mustInclude } : {}),
 	};
 }
 
