@@ -12,13 +12,14 @@ export function SessionNav({
   sessions,
   activeId,
   disabled,
-  onSelect,
+  onNavigate,
   onDelete,
 }: {
   sessions: SessionRow[];
   activeId: string | null;
   disabled: boolean;
-  onSelect: (id: string) => void;
+  /** Called when a row is followed — the drawer closes itself. */
+  onNavigate: () => void;
   onDelete: (id: string, goal: string) => void;
 }) {
   return (
@@ -38,20 +39,16 @@ export function SessionNav({
         {sessions.map((session) => (
           <li key={session.id}>
             <div
-              role="button"
-              tabIndex={0}
-              onClick={() => !disabled && onSelect(session.id)}
-              onKeyDown={(event) => {
-                if ((event.key === "Enter" || event.key === " ") && !disabled) onSelect(session.id);
-              }}
               className={cn(
-                "group flex cursor-pointer items-start gap-1.5 rounded-lg border border-transparent px-2 py-1.5 transition-colors",
+                "group flex items-start gap-1.5 rounded-lg border border-transparent px-2 py-1.5 transition-colors",
                 "hover:bg-accent",
                 session.id === activeId && "border-border bg-accent",
                 disabled && "pointer-events-none opacity-60",
               )}
             >
-              <div className="min-w-0 flex-1">
+              {/* A real Link, so Next PREFETCHES the conversation: switching is
+                  a swap of already-fetched content, not a cold round trip. */}
+              <Link href={"/chat/" + session.id} prefetch onClick={onNavigate} className="min-w-0 flex-1">
                 <div className="line-clamp-2 text-sm leading-snug">{session.goal}</div>
                 <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
                   {session.waiting && <span className="size-1.5 shrink-0 rounded-full bg-[var(--lh-success)]" />}
@@ -60,16 +57,13 @@ export function SessionNav({
                     {session.waiting ? " · 待你答" : ""}
                   </span>
                 </div>
-              </div>
-              {/* Export is a plain download link, not a fetch: the browser owns
-                  the save dialog and the filename comes from the server. */}
+              </Link>
               <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                 <a
                   href={"/api/sessions/" + encodeURIComponent(session.id) + "/export?format=md"}
                   download
                   title="导出为 Markdown（可读）"
                   aria-label="导出为 Markdown"
-                  onClick={(event) => event.stopPropagation()}
                   className="rounded p-0.5 text-muted-foreground hover:text-foreground"
                 >
                   <FileText className="size-3.5" />
@@ -79,7 +73,6 @@ export function SessionNav({
                   download
                   title="导出为 JSON（原始记录）"
                   aria-label="导出为 JSON"
-                  onClick={(event) => event.stopPropagation()}
                   className="rounded p-0.5 text-muted-foreground hover:text-foreground"
                 >
                   <Braces className="size-3.5" />

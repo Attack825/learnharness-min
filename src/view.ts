@@ -129,7 +129,8 @@ export function projectSession(session: Session) {
 	const pendingView = pending
 		? {
 				...pending,
-				...withOptions(pending.toolName, pending.toolCallId, pending.args),
+				args: pending.args as QuestionArgs,
+				...withOptions(pending.toolName, pending.toolCallId, pending.args as QuestionArgs),
 			}
 		: null;
 

@@ -73,7 +73,15 @@ export interface View {
   seenNodes: string[];
   plan: { nodes: PlanNode[]; edges: { from: string; to: string }[]; mermaid: string } | null;
   entries: Entry[];
-  pending: (QuestionEntry & { toolCallId: string; toolName: string; args: QuestionEntry["args"] }) | null;
+  /** The one unanswered question, if any (a projection, not a record field). */
+  pending: {
+    toolCallId: string;
+    toolName: string;
+    messageId: string;
+    args: QuestionEntry["args"];
+    options?: QuestionOption[];
+    letters?: string[];
+  } | null;
 }
 
 export interface SessionRow {

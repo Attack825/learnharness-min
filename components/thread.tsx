@@ -76,6 +76,7 @@ export function Thread({
   return (
     <div
       ref={scrollRef}
+      data-testid="thread"
       className="h-full overflow-y-auto"
       onScroll={() => {
         const node = scrollRef.current;

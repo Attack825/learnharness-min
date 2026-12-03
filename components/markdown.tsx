@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { Streamdown } from "streamdown";
 import { cjk } from "@streamdown/cjk";
 import { code as codePlugin } from "@streamdown/code";
@@ -109,7 +109,7 @@ function CodeBlock({
   );
 }
 
-export function Markdown({ children, className }: { children: string; className?: string }) {
+function MarkdownImpl({ children, className }: { children: string; className?: string }) {
   return (
     <Streamdown
       className={cn("lh-prose size-full", className)}
@@ -122,3 +122,12 @@ export function Markdown({ children, className }: { children: string; className?
     </Streamdown>
   );
 }
+
+
+/**
+ * Parsing markdown and running KaTeX is the expensive part of a transcript
+ * render. The input is a string, so an unchanged message must not be parsed
+ * again — without this, every streamed delta (and every refresh) re-parsed the
+ * whole conversation.
+ */
+export const Markdown = memo(MarkdownImpl);

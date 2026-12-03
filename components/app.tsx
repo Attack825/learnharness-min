@@ -32,9 +32,13 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export function App({ sessionId }: { sessionId: string }) {
-  const [view, setView] = useState<View | null>(null);
-  const [sessions, setSessions] = useState<SessionRow[]>([]);
+export function App({ sessionId, initialView }: { sessionId: string; initialView?: View }) {
+  // The server already projected this conversation; start from it so the first
+  // paint has content instead of an empty shell.
+  const [view, setView] = useState<View | null>(initialView ?? null);
+  const [sessions, setSessions] = useState<SessionRow[]>(
+    initialView ? [{ ...initialView.session, phase: initialView.phase, waiting: Boolean(initialView.pending), active: true }] : [],
+  );
   const [activeId, setActiveId] = useState<string | null>(null);
   const [live, setLive] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,10 +100,10 @@ export function App({ sessionId }: { sessionId: string }) {
   }, [sessionId]);
 
   useEffect(() => {
-    // The URL is the truth; `active.json` only remembers where to resume from.
-    void json("/api/sessions/" + encodeURIComponent(sessionId) + "/select", { method: "POST" })
-      .catch(() => undefined)
-      .then(() => refresh());
+    // `active.json` only remembers where to resume from; it must not gate the
+    // first paint, so it runs alongside the refresh instead of before it.
+    void json("/api/sessions/" + encodeURIComponent(sessionId) + "/select", { method: "POST" }).catch(() => undefined);
+    void refresh();
   }, [refresh, sessionId]);
 
   // One stream per window. It carries progress only; the record is the truth,
@@ -223,14 +227,6 @@ export function App({ sessionId }: { sessionId: string }) {
     });
   };
 
-  /** Switching conversations is a navigation, not a state change: the URL is
-   *  the address of the conversation, and the back button must work. */
-  const selectConversation = (id: string) => {
-    setNavOpen(false);
-    if (id === sessionId) return;
-    router.push("/chat/" + id);
-  };
-
   const deleteConversation = async (id: string, goal: string) => {
     if (!window.confirm("删除这个对话？\n\n" + goal)) return;
     await json("/api/sessions/" + encodeURIComponent(id), { method: "DELETE" });
@@ -275,7 +271,7 @@ export function App({ sessionId }: { sessionId: string }) {
             sessions={sessions}
             activeId={activeId}
             disabled={busy}
-            onSelect={(id) => void selectConversation(id)}
+            onNavigate={() => setNavOpen(false)}
             onDelete={(id, goal) => void deleteConversation(id, goal)}
           />
         </aside>
@@ -335,7 +331,7 @@ export function App({ sessionId }: { sessionId: string }) {
               sessions={sessions}
               activeId={activeId}
               disabled={busy}
-              onSelect={(id) => void selectConversation(id)}
+              onNavigate={() => setNavOpen(false)}
               onDelete={(id, goal) => void deleteConversation(id, goal)}
             />
           </div>
