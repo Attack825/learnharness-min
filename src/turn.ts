@@ -30,15 +30,6 @@ export interface TurnHooks {
 	autoHandoff?: boolean;
 }
 
-/**
- * The learner pressed 压缩自测. The record needs a user message to answer (pi
- * will not continue from an assistant tail), and it must be the APP's words:
- * this is a check he asked for, not a new direction for the lesson. The
- * doctrine reads this exact tag.
- */
-export const COMPRESS_REQUEST_TEXT =
-	"〔压缩自测〕就到现在为止的内容，出一道压缩题考我。判完直接回到原来的计划，不要改变它。";
-
 export class TurnRejected extends Error {
 	constructor(
 		message: string,
@@ -99,9 +90,9 @@ function answerResult(pending: PendingQuestion, answer: Answer): ToolResultMessa
 		if (pending.toolName === "ask_user_question") {
 			if (answer.kind !== "free") throw new BadAnswer("This question takes a free-text answer.");
 			verdict = gradeOpen(answer);
-		} else if (pending.toolName === "recall" || pending.toolName === "explain" || pending.toolName === "compress") {
+		} else if (pending.toolName === "recall" || pending.toolName === "explain" || pending.toolName === "short_answer") {
 			if (answer.kind !== "free") throw new BadAnswer("This question takes a free-text answer.");
-			if (pending.toolName === "compress") {
+			if (pending.toolName === "short_answer") {
 				const must = Array.isArray(pending.args.mustInclude)
 					? pending.args.mustInclude.map((item) => String(item)).filter(Boolean)
 					: [];
@@ -191,11 +182,6 @@ async function runOnce(session: Session, input: ChatInput | undefined, engine: E
 		const text = input.text.trim();
 		if (!text) throw new TurnRejected("The message is empty.", 400);
 		session.messages = [...session.messages, stamp({ role: "user", content: text, timestamp: Date.now() } as LhMessage)];
-	} else if (input?.type === "compress") {
-		session.messages = [
-			...session.messages,
-			stamp({ role: "user", content: COMPRESS_REQUEST_TEXT, timestamp: Date.now() } as LhMessage),
-		];
 	} else if (input?.type === "answer") {
 		const pending = pendingQuestion(session.messages);
 		if (!pending) throw new TurnRejected("There is no open question to answer.", 409);

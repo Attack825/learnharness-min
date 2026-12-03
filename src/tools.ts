@@ -363,38 +363,32 @@ export function quizMechanic(): "choice" | "free" {
  * answer, so "the idea is in there" cannot be retrofitted onto nonsense — but a
  * different phrasing carrying the same structure is correct.
  */
-export function compressTool(ctx: ToolContext): AgentTool<any> {
+export function shortAnswerTool(): AgentTool<any> {
 	return {
-		name: "compress",
-		label: "compress",
+		name: "short_answer",
+		label: "short_answer",
 		description:
-			"Have the learner COMPRESS what he has covered: one or two sentences, in his own words, that carry the whole " +
-			"stretch. This is NOT a detail check — the checks already did that — and NOT a summary of your words: he is " +
-			"building his own abstraction. Pose it ONLY when the learner asks for a self-test (the 〔压缩自测〕 message); " +
-			"never at a fixed point of your own choosing. After the verdict you return to the plan unchanged. " +
-			"Write `reference` (the compression you would accept) and `mustInclude` (the load-bearing pieces) BEFORE asking. " +
-			"When his answer returns, grade against them by MEANING: a different phrasing that keeps the structure is correct; " +
-			"a phrase-matching answer that drops a piece is not. The card shows him the reference and the pieces after he submits.",
+			"Ask the learner ONE short-answer question, then analyze his answer and give him concrete advice. " +
+			"This is the only thing you do in drill mode: ask, read, judge, advise, ask again. " +
+			"Write `reference` (the answer you would accept) and `mustInclude` (the pieces a correct answer must carry) " +
+			"BEFORE asking. Grade by MEANING, never by wording: a different phrasing that carries the same structure is " +
+			"correct; matched phrases that drop a piece are not. The card shows him the reference and the pieces after he " +
+			"submits, so your reply is the analysis and the advice, not a reveal.",
 		parameters: Type.Object({
-			nodeId: Type.String({ description: "The plan node this section closes — an exact id from this session's plan_init." }),
-			prompt: Type.String({
-				description: "What to compress, as one question. e.g. 用一两句话，把从欧拉乘积到「零点在临界线」这条路压出来。",
+			question: Type.String({
+				description: "The short-answer question. Markdown and LaTeX render; require a few sentences, not a word.",
 			}),
 			reference: Type.String({
-				description: "The compression you would accept, in your own words, committed before you see his answer.",
+				description: "The answer you would accept, in your own words, committed before you see his answer.",
 			}),
 			mustInclude: Type.Array(Type.String(), {
 				minItems: 1,
 				maxItems: 5,
-				description: "The load-bearing pieces a correct compression must contain — the checklist you will grade against.",
+				description: "The pieces a correct answer must carry — the checklist you will grade against and he will see.",
 			}),
 		}),
 		executionMode: "sequential",
-		execute: async (_id, input: any) => {
-			const bad = nodeGate(ctx, input?.nodeId);
-			if (bad) return errorResult(bad);
-			return questionResult();
-		},
+		execute: async () => questionResult(),
 	};
 }
 
@@ -413,16 +407,26 @@ export function proberTools(ctx: ToolContext): Record<string, AgentTool<any>> {
 }
 
 /** The teacher set. plan_init is always there; quizzing follows the mechanic. */
+/**
+ * The drill coach's set: ONE question tool.
+ *
+ * Deliberately no plan_init, quiz, ask_user_question or file tools — the drill
+ * mode exists outside the plan, so it must have no way to move it. Giving it
+ * the teaching registry would let a practice session rewrite the map.
+ */
+export function drillerTools(): Record<string, AgentTool<any>> {
+	return {
+		short_answer: shortAnswerTool(),
+	};
+}
+
 export function teacherTools(ctx: ToolContext): Record<string, AgentTool<any>> {
 	const quizzing: Record<string, AgentTool<any>> =
 		quizMechanic() === "free" ? { explain: explainTool(ctx) } : { quiz: quizTool(ctx) };
 	return {
 		plan_init: planInitTool(ctx),
 		...quizzing,
-		// Compression is its own mechanic: it must exist under BOTH quizzing
-		// settings, or the one question that tests synthesis would vanish
-		// whenever the learner picked multiple choice.
-		compress: compressTool(ctx),
+
 		ask_user_question: askUserQuestionTool(),
 		...fileTools(),
 	};

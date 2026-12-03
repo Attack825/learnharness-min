@@ -54,8 +54,7 @@ export interface PlanTree {
 export type ChatInput =
 	| { type: "text"; text: string }
 	| { type: "answer"; toolCallId: string; answer: Answer }
-	/** The 压缩自测 button: an on-demand self-check, not a course change. */
-	| { type: "compress" };
+;
 
 /** One row of the conversation list. */
 export interface SessionMeta {
@@ -69,6 +68,14 @@ export interface SessionMeta {
 export interface Session {
 	id: string;
 	goal: string;
+	/** Absent = teaching. "drill" = the short-answer practice mode, which lives
+	 *  OUTSIDE the plan: it never writes to the teaching record. */
+	kind?: "drill";
+	/** A drill's teaching conversation. */
+	originChatId?: string;
+	/** Snapshot of what the lesson has covered, taken when the drill was made:
+	 *  the drill has its own record, so without this it would ask about anything. */
+	drillContext?: string;
 	/** THE record. This IS the agent state — replay is an assignment. */
 	messages: LhMessage[];
 	plan?: PlanTree;
@@ -78,7 +85,7 @@ export interface Session {
 
 export type Phase = "probe" | "plan" | "teach";
 
-export type QuestionToolName = "probe" | "recall" | "quiz" | "explain" | "compress" | "ask_user_question";
+export type QuestionToolName = "probe" | "recall" | "quiz" | "explain" | "short_answer" | "ask_user_question";
 
 export interface PendingQuestion {
 	toolCallId: string;

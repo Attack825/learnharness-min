@@ -121,6 +121,56 @@ export function loadActive(): Session | undefined {
 	return first;
 }
 
+/** The drill attached to a teaching conversation, if one exists. */
+export function findDrill(originChatId: string): Session | undefined {
+	return listSessions().find((session) => session.kind === "drill" && session.originChatId === originChatId);
+}
+
+/**
+ * What the lesson has covered, summarized for the drill coach.
+ *
+ * The drill record is separate by design, so this snapshot is the ONLY thing
+ * the coach knows about the lesson. Without it the first question was about
+ * whatever the model felt like (a differential-equation question for a
+ * conversation about the Riemann hypothesis).
+ */
+export function drillContextOf(origin: Session): string {
+	const lines: string[] = ["目标：" + origin.goal];
+	const nodes = origin.plan?.nodes ?? [];
+	if (nodes.length) {
+		lines.push("计划节点（已走过的是教学到过的位置）：" + nodes.map((node) => node.title).join(" / "));
+	}
+	const prose = [...origin.messages]
+		.reverse()
+		.filter((message) => message.role === "assistant")
+		.flatMap((message) => (Array.isArray(message.content) ? message.content : []))
+		.filter((part) => (part as { type?: string }).type === "text")
+		.map((part) => String((part as { text?: string }).text ?? ""))
+		.find((text) => text.trim().length > 200);
+	if (prose) lines.push("最近讲到：" + prose.trim().slice(0, 900));
+	return lines.join("\n");
+}
+
+/** A drill borrows the parent's goal and never becomes the active teaching
+ *  conversation — the teaching page must not be replaced by a practice run. */
+export function createDrill(originChatId: string): Session | undefined {
+	const origin = loadSession(originChatId);
+	if (!origin) return undefined;
+	const now = new Date().toISOString();
+	const drill: Session = {
+		id: randomUUID(),
+		goal: origin.goal,
+		kind: "drill",
+		originChatId: origin.id,
+		drillContext: drillContextOf(origin),
+		messages: [],
+		createdAt: now,
+		updatedAt: now,
+	};
+	saveSession(drill);
+	return drill;
+}
+
 export function createSession(goal: string): Session {
 	ensureDir();
 	const now = new Date().toISOString();

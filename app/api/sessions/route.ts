@@ -9,15 +9,19 @@ function sessionList() {
   const active = loadActive();
   return {
     activeId: active?.id ?? null,
-    sessions: listSessions().map((session) => ({
+    // Drills are practice records, not conversations: they never appear in the
+    // teaching list (their own page is the way back to them).
+    sessions: listSessions()
+      .filter((session) => session.kind !== "drill")
+      .map((session) => ({
       id: session.id,
       goal: session.goal,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       phase: phaseOf(session),
       waiting: Boolean(pendingQuestion(session.messages)),
-      active: session.id === active?.id,
-    })),
+        active: session.id === active?.id,
+      })),
   };
 }
 

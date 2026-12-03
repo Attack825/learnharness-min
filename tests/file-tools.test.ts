@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 
 import { fileTools, resolveLearnerPath } from "../src/file-tools.ts";
-import { compressTool } from "../src/tools.ts";
+import { shortAnswerTool } from "../src/tools.ts";
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "lh-min-files-"));
 
@@ -68,31 +68,22 @@ describe("local file tools", () => {
   });
 });
 
-describe("compress tool", () => {
-  const ctx = {
-    session: { plan: { nodes: [{ id: "zeros", title: "零点" }], edges: [], mermaid: "" }, messages: [] },
-    setPlan() {},
-  } as never;
-
-  it("refuses an unknown nodeId instead of posing", async () => {
-    const result = await compressTool(ctx).execute("c1", {
-      nodeId: "nope",
-      prompt: "压一下",
-      reference: "零点都在临界线上",
-      mustInclude: ["零点", "临界线"],
-    });
-    assert.equal(result.isError, true);
-    assert.match(String((result.content[0] as { text?: string }).text), /Unknown nodeId/);
-  });
-
-  it("poses a terminating question for a valid node", async () => {
-    const result = await compressTool(ctx).execute("c2", {
-      nodeId: "zeros",
-      prompt: "压一下",
-      reference: "零点都在临界线上",
-      mustInclude: ["零点", "临界线"],
+describe("short_answer tool", () => {
+  it("poses a terminating question — the drill asks, it does not teach", async () => {
+    const result = await shortAnswerTool().execute("c1", {
+      question: "为什么零点必须在临界线上？",
+      reference: "因为函数方程把 s 和 1-s 配对，零点成对出现。",
+      mustInclude: ["函数方程", "配对"],
     });
     assert.equal(result.terminate, true);
     assert.equal(result.details, null);
+  });
+
+  it("has no plan coupling: no nodeId is required", () => {
+    const schema = shortAnswerTool().parameters as { properties?: Record<string, unknown> };
+    assert.ok(schema.properties?.question);
+    assert.ok(schema.properties?.reference);
+    assert.ok(schema.properties?.mustInclude);
+    assert.equal(schema.properties?.nodeId, undefined);
   });
 });

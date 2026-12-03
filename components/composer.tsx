@@ -23,8 +23,8 @@ export function Composer({
   onChange,
   onSubmit,
   pendingFree,
-  onCompress,
-  compressDisabled,
+  onDrill,
+  drillDisabled,
 }: {
   view: View | null;
   busy: boolean;
@@ -32,8 +32,8 @@ export function Composer({
   onChange: (text: string) => void;
   onSubmit: (text: string) => void;
   pendingFree: boolean;
-  onCompress: () => void;
-  compressDisabled: boolean;
+  onDrill: () => void;
+  drillDisabled: boolean;
 }) {
   const pending = Boolean(view?.pending);
   const blockedByChoice = pending && !pendingFree;
@@ -81,12 +81,12 @@ export function Composer({
         <Button
           type="button"
           variant="outline"
-          disabled={compressDisabled}
-          onClick={onCompress}
-          title="就到现在为止的内容，让老师出一道压缩题考你"
+          disabled={drillDisabled}
+          onClick={onDrill}
+          title="进入简答练习：连续出简答题，逐条分析你的答案"
           className="h-[44px] shrink-0"
         >
-          压缩自测
+          简答练习
         </Button>
         <Button type="submit" disabled={disabled || !value.trim()} className="h-[44px]">
           发送

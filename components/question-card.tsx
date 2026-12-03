@@ -113,7 +113,7 @@ function AnsweredCard({
       {answered.kind === "free" && (
         <>
           <Section label="你的回答">{answered.text}</Section>
-          <Section label={entry.toolName === "compress" ? "参考答案" : "承诺答案"}>
+          <Section label={entry.toolName === "short_answer" ? "参考答案" : "承诺答案"}>
             <Markdown>{answered.correctAnswer}</Markdown>
           </Section>
           {answered.mustInclude?.length ? (
@@ -146,9 +146,9 @@ function AnsweredCard({
 function Header({ entry }: { entry: QuestionEntry }) {
   const type = entry.args.type;
   // (the undo control lives beside this header, in the answered card)
-  const isCompress = entry.toolName === "compress";
-  const label = isCompress ? "压缩这一节" : type === "predict" ? "预测一下" : type === "check" ? "检查理解" : "探针";
-  const mode = isCompress || entry.toolName === "explain" || entry.toolName === "recall" ? "用自己的话" : "单选";
+  const isShortAnswer = entry.toolName === "short_answer";
+  const label = isShortAnswer ? "简答" : type === "predict" ? "预测一下" : type === "check" ? "检查理解" : "探针";
+  const mode = isShortAnswer || entry.toolName === "explain" || entry.toolName === "recall" ? "用自己的话" : "单选";
   return (
     <div className="mb-2 flex items-center gap-2 text-[11px] tracking-wide text-muted-foreground uppercase">
       <Badge variant={type === "predict" ? "predict" : type === "check" ? "check" : "default"}>
@@ -170,7 +170,7 @@ export function QuestionCard({
   onSubmit: (answer: Answer) => void;
 }) {
   const isGraded = entry.toolName === "probe" || entry.toolName === "quiz";
-  const isCompress = entry.toolName === "compress";
+  const isShortAnswer = entry.toolName === "short_answer";
   const options = entry.options ?? [];
   const isCheck = entry.args.type === "check";
   const multi = entry.args.multiSelect === true;
@@ -284,10 +284,10 @@ export function QuestionCard({
         <Textarea
           value={other}
           disabled={disabled}
-          rows={isCompress ? 3 : 4}
+          rows={isShortAnswer ? 3 : 4}
           placeholder={
-            isCompress
-              ? "用一两句话，把这一节压成你自己的东西。不必复述原话——能省掉的省掉，留下的必须是骨架。"
+            isShortAnswer
+              ? "用你自己的话回答。几句话就够——说清因果，不用复述原话。"
               : "用你自己的话说。写得越具体，老师越能判断你哪里懂了。"
           }
           onChange={(event) => setOther(event.target.value)}

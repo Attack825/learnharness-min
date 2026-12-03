@@ -64,8 +64,8 @@ export function App({ sessionId, initialView }: { sessionId: string; initialView
       if (entry.kind !== "question") continue;
       const type = entry.args.type;
       const label =
-        entry.toolName === "compress"
-          ? "压缩"
+        entry.toolName === "short_answer"
+          ? "简答"
           : type === "predict"
             ? "预测"
             : type === "check"
@@ -214,17 +214,20 @@ export function App({ sessionId, initialView }: { sessionId: string; initialView
     }
   };
 
-  /** 压缩自测: an on-demand self-check. It asks the teacher to test the
-   *  current understanding and then return to the plan unchanged — it is not a
-   *  new direction for the lesson. */
-  const requestCompress = () => {
-    startTurn(null, async () => {
-      await json("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sessionId, input: { type: "compress" } }),
-      });
-    });
+  /** 简答练习: a separate mode with its own record. It never writes to this
+   *  conversation, so the plan cannot be affected by anything that happens
+   *  there. */
+  const openDrill = async () => {
+    try {
+      const created = await json<{ drillId?: string; error?: string }>(
+        "/api/chat/" + encodeURIComponent(sessionId) + "/drill",
+        { method: "POST" },
+      );
+      if (created.drillId) router.push("/drill/" + created.drillId);
+      else setError(created.error ?? "无法开始练习");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const deleteConversation = async (id: string, goal: string) => {
@@ -312,8 +315,8 @@ export function App({ sessionId, initialView }: { sessionId: string; initialView
             onChange={setDraft}
             onSubmit={() => submitDraft()}
             pendingFree={pendingFree}
-            onCompress={requestCompress}
-            compressDisabled={busy || Boolean(pending) || !view}
+            onDrill={() => void openDrill()}
+            drillDisabled={busy || Boolean(pending) || !view}
           />
           {error && <p className="mx-auto w-full max-w-[720px] px-6 pb-3 text-xs text-[var(--lh-error)]">{error}</p>}
         </div>

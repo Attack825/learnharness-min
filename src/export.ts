@@ -34,8 +34,8 @@ function questionBlock(entry: QuestionEntry): string {
   const out: string[] = [];
   const type = entry.args.type;
   const kind =
-    entry.toolName === "compress"
-      ? "压缩"
+    entry.toolName === "short_answer"
+      ? "简答"
       : type === "predict"
         ? "预测"
         : type === "check"
@@ -115,7 +115,7 @@ function questionBlock(entry: QuestionEntry): string {
     out.push(verdictLine(answered));
     out.push("");
     if (answered.correctAnswer) {
-      out.push(entry.toolName === "compress" ? "**参考答案**：" : "**承诺答案**：");
+      out.push(entry.toolName === "short_answer" ? "**参考答案**：" : "**承诺答案**：");
       out.push("");
       out.push(answered.correctAnswer.trim());
       out.push("");

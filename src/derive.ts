@@ -11,12 +11,12 @@ export const QUESTION_TOOLS: readonly QuestionToolName[] = [
 	"recall",
 	"quiz",
 	"explain",
-	"compress",
+	"short_answer",
 	"ask_user_question",
 ];
 
 /** Tools whose result terminates the turn and is never persisted. */
-export const GRADED_TOOLS: readonly QuestionToolName[] = ["probe", "recall", "quiz", "explain", "compress"];
+export const GRADED_TOOLS: readonly QuestionToolName[] = ["probe", "recall", "quiz", "explain", "short_answer"];
 
 type Content = { type: string; id?: string; name?: string; arguments?: Record<string, unknown> };
 
